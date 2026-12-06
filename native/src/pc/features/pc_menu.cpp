@@ -2155,7 +2155,9 @@ void drawMenu() {
                 const std::string note = rowNote(r);
                 if (!note.empty()) {
                     // A short mark here; the whole note is in the help line of the selected row.
-                    const bool pending = r.kind == RowKind::Setting && pc_settings_restart_pending(r.desc->key);
+                    // A Mod row has no desc: its only note is the pending restart.
+                    const bool pending = r.kind == RowKind::Mod ||
+                                         (r.kind == RowKind::Setting && pc_settings_restart_pending(r.desc->key));
                     ImGui::SameLine();
                     ImGui::TextColored(locked ? kWarn : kDim, "%s",
                                        locked    ? T("[fijo]", "[set]")

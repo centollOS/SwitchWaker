@@ -73,7 +73,12 @@ void walk(const std::string& host, const std::string& disc, std::map<std::string
 }
 
 void* modOpen(void* userData) {
-    return fopen(static_cast<const ModFile*>(userData)->host.c_str(), "rb");
+    const std::string& host = static_cast<const ModFile*>(userData)->host;
+    if (FILE* f = fopen(host.c_str(), "rb")) return f;
+    // The menu switched the mod off (<mod> -> _<mod>): this run keeps the files it started with.
+    std::string off = host;
+    off.insert(sRoot.size() + 1, 1, '_');
+    return fopen(off.c_str(), "rb");
 }
 
 void modClose(void* handle) {
