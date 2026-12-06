@@ -929,6 +929,7 @@ struct Menu {
     int notesScroll = 0;
     bool notesTop = false;
     bool playNoticeDone = false;
+    bool modifiedNoticeDone = false;
     PcUpdateBootResult bootShown = PC_UPDATE_BOOT_NONE;
     std::string notice;
     unsigned int noticeUntil = 0;
@@ -1503,6 +1504,17 @@ void updateFrame() {
             break;
         case PC_UPDATE_BOOT_NONE: break;
         }
+    }
+    if (!m.modifiedNoticeDone && (modifiedDisc()[0] != '\0' || modCount() > 0) && afterLogo()) {
+        m.modifiedNoticeDone = true;
+        char text[160];
+        if (modifiedDisc()[0] != '\0') {
+            snprintf(text, sizeof(text), T("Disco modificado (%s): se juega igualmente", "Modified disc (%s): playing anyway"),
+                     modifiedDisc());
+        } else {
+            snprintf(text, sizeof(text), T("Mods cargados: %d", "Mods loaded: %d"), modCount());
+        }
+        notice(text);
     }
     const bool announce = info.status == PC_UPDATE_AVAILABLE && info.fromStart && !info.skipped;
     if (announce && !m.popupDone && !m.open && !m.popup && !inPlay() && afterLogo()) {

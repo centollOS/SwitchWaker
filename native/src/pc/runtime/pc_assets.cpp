@@ -14,7 +14,9 @@
 //   arrays recorded so far. Vec and cXy arrays get their floats byte-swapped, as the decomp's
 //   converters wrote them as numbers; raw arrays (textures, display lists) stay big-endian, as the
 //   generated headers have them.
-// - a disc whose main.dol or RELs do not match exits with PC_EXIT_DISC, as the disc check does.
+// - a disc whose main.dol or RELs do not match the SHA-1 (a translation or another mod) is logged and
+//   played anyway: the assets are cut at the same places, and the menu tells the player once
+//   (pc::modifiedDisc). Only an asset the file does not hold exits with PC_EXIT_DISC.
 // COS_SMOKE=assets writes every asset's bytes (after conversion) to <COS_RUN_DIR>/assets/ and
 // exits: native/tools/check_runtime_assets.py compares them with the decomp's extracted .bin files.
 #include "pc_internal.h"
@@ -299,6 +301,19 @@ bool cos_asset_fill(void* array, unsigned int size, unsigned int id) {
 
 namespace pc {
 
+namespace {
+char sModified[96];
+// a file that differs from the decompilation's: logged, the first one kept for the menu's notice
+void noteModified(const char* file) {
+    writef(STDERR_FILENO, "[cos] DISC: %s is not " COS_GAME_ID_STR " revision 0's (SHA-1): modified disc, playing anyway\n", file);
+    if (sModified[0] == '\0') snprintf(sModified, sizeof sModified, "%s", file);
+}
+} // namespace
+
+const char* modifiedDisc() {
+    return sModified;
+}
+
 void loadAssets() {
     State& st = state();
     s32 dolLen = 0;
@@ -314,7 +329,7 @@ void loadAssets() {
         const uint8_t* src;
         if (r.file[0] == '\0') {
             if (!dolChecked) {
-                if (!sha1Is(dol, (size_t)dolLen, r.sha1)) discError("main.dol is not " COS_GAME_ID_STR " revision 0's (SHA-1)");
+                if (!sha1Is(dol, (size_t)dolLen, r.sha1)) noteModified("main.dol");
                 dolChecked = true;
             }
             src = dolBytes(dol, (size_t)dolLen, r.offset, r.size);
@@ -329,8 +344,7 @@ void loadAssets() {
                 } else {
                     rel = container;
                 }
-                if (!sha1Is(rel.data(), rel.size(), r.sha1))
-                    discError("%s%s%s is not " COS_GAME_ID_STR " revision 0's (SHA-1)", r.file, r.arcFile[0] ? ":" : "", r.arcFile);
+                if (!sha1Is(rel.data(), rel.size(), r.sha1)) noteModified(r.arcFile[0] ? r.arcFile : r.file);
                 curFile = r.file;
                 curArc = r.arcFile;
             }

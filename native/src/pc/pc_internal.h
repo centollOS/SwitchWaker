@@ -103,6 +103,13 @@ void discMessage(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 // the disc and fills them (pc_main.cpp, after aurora_dvd_open, before OSInit); exits PC_EXIT_DISC if
 // the disc's main.dol or RELs are not the build's disc's (COS_GAME_ID_STR, revision 0). COS_SMOKE=assets dumps them and exits.
 void loadAssets();
+// pc_assets.cpp: the first disc file that differs from the decompilation's (a translated or modded
+// disc, played anyway), or "" for an untouched disc
+const char* modifiedDisc();
+// pc_mods.cpp (docs/MODS.md): overlays <user>/mods/<mod>/files/... on the disc (pc_main.cpp, right
+// after aurora_dvd_open, before loadAssets); modCount is how many mods supplied files (0: none)
+void loadMods(const char* userPath);
+int modCount();
 
 // pc_smoke.cpp: runs COS_SMOKE if it is a test that runs before the SDK (it never returns then);
 // exits PC_EXIT_USAGE for an unknown name; returns for no COS_SMOKE.
