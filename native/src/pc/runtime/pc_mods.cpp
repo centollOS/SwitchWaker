@@ -30,6 +30,8 @@ struct ModFile {
 
 std::vector<ModFile> sFiles;
 int sModCount = 0;
+std::string sRoot;
+std::vector<ModInfo> sMods;
 
 bool isDir(const std::string& path) {
     struct stat st{};
@@ -94,15 +96,20 @@ int64_t modSeek(void* handle, int64_t offset, int32_t whence) {
 
 void loadMods(const char* userPath) {
     const std::string root = std::string(userPath) + "/mods";
+    sRoot = root;
     std::map<std::string, ModFile> files;
     for (const std::string& mod : listDir(root)) {
-        if (mod[0] == '.' || mod[0] == '_') continue;
+        if (mod[0] == '.' || !isDir(root + "/" + mod)) continue;
+        if (mod[0] == '_') {
+            if (mod.size() > 1) sMods.push_back({mod.substr(1), false, false, 0});
+            continue;
+        }
         const std::string dir = root + "/" + mod;
-        if (!isDir(dir)) continue;
         const std::string src = isDir(dir + "/files") ? dir + "/files" : dir;
         const size_t before = files.size();
         walk(src, "", files, src == dir);
         sModCount++;
+        sMods.push_back({mod, true, true, files.size() - before});
         writef(STDERR_FILENO, "[cos] mods: %s (%zu files so far, +%zu)\n", mod.c_str(), files.size(),
                files.size() - before);
     }
@@ -132,6 +139,24 @@ void loadMods(const char* userPath) {
 
 int modCount() {
     return sFiles.empty() ? 0 : sModCount;
+}
+
+const std::vector<ModInfo>& mods() {
+    return sMods;
+}
+
+const std::string& modsPath() {
+    return sRoot;
+}
+
+bool setModEnabled(size_t index, bool on) {
+    if (index >= sMods.size() || sMods[index].enabled == on) return false;
+    ModInfo& mod = sMods[index];
+    const std::string active = sRoot + "/" + mod.name, off = sRoot + "/_" + mod.name;
+    const bool ok = on ? rename(off.c_str(), active.c_str()) == 0 : rename(active.c_str(), off.c_str()) == 0;
+    writef(STDERR_FILENO, "[cos] mods: %s %s%s\n", mod.name.c_str(), on ? "on" : "off", ok ? "" : " (rename failed)");
+    if (ok) mod.enabled = on;
+    return ok;
 }
 
 } // namespace pc

@@ -19,6 +19,8 @@ other asset mods made for Dolphin work this way. Texture packs use the separate 
   Replay codes do not apply.
 - Mods load in name order. If two mods hold the same file, the later name wins.
 - A folder whose name starts with `.` or `_` is skipped. Rename a mod to `_<name>` to switch it off.
+- In the game: options menu, Sistema tab, one "Mod: <name>" row per mod. A switches it on or off (the
+  same rename); the change applies at the next start.
 
 ## How it works
 

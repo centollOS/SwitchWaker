@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 class JUTResFont;
@@ -110,6 +111,18 @@ const char* modifiedDisc();
 // after aurora_dvd_open, before loadAssets); modCount is how many mods supplied files (0: none)
 void loadMods(const char* userPath);
 int modCount();
+// Every mod folder found at start (a "_" prefix = switched off), for the Sistema tab. enabled is the
+// folder's state now; loaded, at start (a change applies after a restart). setModEnabled renames the
+// folder <name> <-> _<name>.
+struct ModInfo {
+    std::string name;
+    bool enabled;
+    bool loaded;
+    size_t files;
+};
+const std::vector<ModInfo>& mods();
+const std::string& modsPath();
+bool setModEnabled(size_t index, bool on);
 
 // pc_smoke.cpp: runs COS_SMOKE if it is a test that runs before the SDK (it never returns then);
 // exits PC_EXIT_USAGE for an unknown name; returns for no COS_SMOKE.
