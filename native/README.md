@@ -550,6 +550,8 @@ open the PLAY scene is paused (hit-stop pause timer) and the game gets no pad in
   release's notes, its GitHub Markdown as plain lines: a scrolling page, A installs) and "Buscar actualizaciones al
   arrancar" (`COS_UPDATE_CHECK`, on): at start a newer release brings up a popup once the logo is over,
   outside the PLAY scene (update now / release notes / later / not this version, `COS_UPDATE_SKIP`).
+  One "Mod: <name>" row per folder in `<user>/mods` (`docs/MODS.md`): A switches it on or off by renaming
+  the folder `<name>` <-> `_<name>`, applied at the next start; no mods: one "Mods: ninguno" row with the path.
   Regression targets: `options-menu` with `native/check/input/menu-update.txt`, `menu-update-skip.txt` and
   `menu-update-notes.txt`.
 - Values are saved to `user/settings.ini` next to the executable (Switch:

@@ -866,7 +866,8 @@ enum class RowKind {
     Remap,
     RemapRestore,
     Update,
-    Notes
+    Notes,
+    Mod // action: the index in mods() (docs/MODS.md); -1: no mods installed
 };
 
 struct Row {
@@ -929,6 +930,7 @@ struct Menu {
     int notesScroll = 0;
     bool notesTop = false;
     bool playNoticeDone = false;
+    bool modifiedNoticeDone = false;
     PcUpdateBootResult bootShown = PC_UPDATE_BOOT_NONE;
     std::string notice;
     unsigned int noticeUntil = 0;
@@ -962,6 +964,12 @@ std::vector<Row> rowsOf(int tab) {
     if (tab == PC_SETTING_TAB_SYSTEM) {
         rows.push_back({RowKind::Update});
         rows.push_back({RowKind::Notes});
+        if (mods().empty()) {
+            rows.push_back({RowKind::Mod, nullptr, -1});
+        }
+        for (size_t i = 0; i < mods().size(); i++) {
+            rows.push_back({RowKind::Mod, nullptr, (int)i});
+        }
     }
     if (tab == PC_SETTING_TAB_DEBUG) {
         rows.push_back({RowKind::Warp});
@@ -1504,6 +1512,17 @@ void updateFrame() {
         case PC_UPDATE_BOOT_NONE: break;
         }
     }
+    if (!m.modifiedNoticeDone && (modifiedDisc()[0] != '\0' || modCount() > 0) && afterLogo()) {
+        m.modifiedNoticeDone = true;
+        char text[160];
+        if (modifiedDisc()[0] != '\0') {
+            snprintf(text, sizeof(text), T("Disco modificado (%s): se juega igualmente", "Modified disc (%s): playing anyway"),
+                     modifiedDisc());
+        } else {
+            snprintf(text, sizeof(text), T("Mods cargados: %d", "Mods loaded: %d"), modCount());
+        }
+        notice(text);
+    }
     const bool announce = info.status == PC_UPDATE_AVAILABLE && info.fromStart && !info.skipped;
     if (announce && !m.popupDone && !m.open && !m.popup && !inPlay() && afterLogo()) {
         m.popup = true;
@@ -1652,6 +1671,16 @@ void activate(const Row& r, int dir) {
             doFigurines();
         }
         break;
+    case RowKind::Mod:
+        if (r.action >= 0) {
+            const ModInfo& mod = mods()[r.action];
+            if (setModEnabled(r.action, !mod.enabled)) {
+                toast(T("Se aplica al reiniciar el juego", "Applies when the game restarts"));
+            } else {
+                toast(T("No se pudo renombrar la carpeta del mod", "Could not rename the mod's folder"));
+            }
+        }
+        break;
     }
 }
 
@@ -1783,6 +1812,7 @@ std::string rowLabel(const Row& r) {
     case RowKind::Update: return T("Actualización", "Update");
     case RowKind::Notes: return T("Notas de la versión", "Release notes");
     case RowKind::Figurines: return T("Completar la Galería Nintendo", "Complete the Nintendo Gallery");
+    case RowKind::Mod: return r.action < 0 ? std::string("Mods") : "Mod: " + mods()[r.action].name;
     case RowKind::Setting: break;
     }
     std::string s = settingLabel(r.desc);
@@ -1812,6 +1842,11 @@ std::string rowValue(const Row& r) {
         return text;
     }
     case RowKind::Update: return updateValue();
+    case RowKind::Mod:
+        if (r.action < 0) {
+            return T("ninguno", "none");
+        }
+        return mods()[r.action].enabled ? T("Activado", "On") : T("Desactivado", "Off");
     case RowKind::Notes: {
         PcUpdateInfo info;
         pc_update_get_info(&info);
@@ -1840,6 +1875,9 @@ std::string rowValue(const Row& r) {
 }
 
 std::string rowNote(const Row& r) {
+    if (r.kind == RowKind::Mod && r.action >= 0 && mods()[r.action].enabled != mods()[r.action].loaded) {
+        return T("requiere reiniciar (pendiente)", "needs a restart (pending)");
+    }
     if (r.kind != RowKind::Setting && r.kind != RowKind::Remap) {
         return "";
     }
@@ -1911,6 +1949,21 @@ std::string rowHelp(const Row& r) {
                  "Gives this game all 134 of Carlov's figurines. The file must be a gallery member (Carlov was "
                  "given a color picto). Back in his workshop, Carlov leaves as when the collection is completed "
                  "in the game. In memory only: kept only if you save the game.");
+    case RowKind::Mod: {
+        if (r.action < 0) {
+            return std::string(T("Un mod reemplaza archivos del disco: ponlo en ", "A mod replaces disc files: put it in ")) +
+                   modsPath() +
+                   T("/<nombre>/files/ (la carpeta files de \"Extraer disco entero\" de Dolphin). docs/MODS.md.",
+                     "/<name>/files/ (the files folder of Dolphin's \"Extract Entire Disc\"). docs/MODS.md.");
+        }
+        char text[96];
+        snprintf(text, sizeof(text), T(" (%zu archivos al iniciar)", " (%zu files at start)"), mods()[r.action].files);
+        return std::string(T("A: activa o desactiva el mod (la carpeta pasa a llamarse _<nombre>). Se aplica al "
+                             "reiniciar el juego. ",
+                             "A: switches the mod on or off (its folder is renamed _<name>). Applies when the game "
+                             "restarts. ")) +
+               modsPath() + "/" + mods()[r.action].name + (mods()[r.action].loaded ? text : "");
+    }
     case RowKind::Remap:
         if (r.action == m.captureAction) {
             return T("Pulsa el botón que hará esta acción; si ya hacía otra, se intercambian. Menos cancela.",
@@ -2102,7 +2155,9 @@ void drawMenu() {
                 const std::string note = rowNote(r);
                 if (!note.empty()) {
                     // A short mark here; the whole note is in the help line of the selected row.
-                    const bool pending = r.kind == RowKind::Setting && pc_settings_restart_pending(r.desc->key);
+                    // A Mod row has no desc: its only note is the pending restart.
+                    const bool pending = r.kind == RowKind::Mod ||
+                                         (r.kind == RowKind::Setting && pc_settings_restart_pending(r.desc->key));
                     ImGui::SameLine();
                     ImGui::TextColored(locked ? kWarn : kDim, "%s",
                                        locked    ? T("[fijo]", "[set]")

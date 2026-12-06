@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 class JUTResFont;
@@ -103,6 +104,25 @@ void discMessage(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 // the disc and fills them (pc_main.cpp, after aurora_dvd_open, before OSInit); exits PC_EXIT_DISC if
 // the disc's main.dol or RELs are not the build's disc's (COS_GAME_ID_STR, revision 0). COS_SMOKE=assets dumps them and exits.
 void loadAssets();
+// pc_assets.cpp: the first disc file that differs from the decompilation's (a translated or modded
+// disc, played anyway), or "" for an untouched disc
+const char* modifiedDisc();
+// pc_mods.cpp (docs/MODS.md): overlays <user>/mods/<mod>/files/... on the disc (pc_main.cpp, right
+// after aurora_dvd_open, before loadAssets); modCount is how many mods supplied files (0: none)
+void loadMods(const char* userPath);
+int modCount();
+// Every mod folder found at start (a "_" prefix = switched off), for the Sistema tab. enabled is the
+// folder's state now; loaded, at start (a change applies after a restart). setModEnabled renames the
+// folder <name> <-> _<name>.
+struct ModInfo {
+    std::string name;
+    bool enabled;
+    bool loaded;
+    size_t files;
+};
+const std::vector<ModInfo>& mods();
+const std::string& modsPath();
+bool setModEnabled(size_t index, bool on);
 
 // pc_smoke.cpp: runs COS_SMOKE if it is a test that runs before the SDK (it never returns then);
 // exits PC_EXIT_USAGE for an unknown name; returns for no COS_SMOKE.
